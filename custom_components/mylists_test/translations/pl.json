@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MyLists TEST",
+        "description": "Utwórz lokalny panel współdzielonych list zakupów."
+      }
+    },
+    "abort": {
+      "already_configured": "MyLists TEST jest już skonfigurowane."
+    }
+  }
+}

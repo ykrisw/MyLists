@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MyLists TEST",
+        "description": "Create a local, shared shopping list panel."
+      }
+    },
+    "abort": {
+      "already_configured": "MyLists TEST is already configured."
+    }
+  }
+}
