@@ -1,17 +1,21 @@
 """Local shared shopping lists."""
 import asyncio
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
 import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.helpers.storage import Store
+from homeassistant.helpers.json import save_json
+from homeassistant.helpers.storage import STORAGE_DIR
+from homeassistant.util.json import load_json
 
 DOMAIN = "mylists"
-URL = "/mylists"
-MODULE = "/mylists_assets/panel.js?v=1.2.4"
+ASSETS = f"/{DOMAIN}_assets"
+MODULE = f"{ASSETS}/panel.js?v=1.2.5"
+STORAGE_KEY = f"{DOMAIN}.data"
 
 def new_tab(name, pl=True):
     return {"id": uuid4().hex, "name": name, "buy": "Do kupienia" if pl else "To buy",
@@ -19,38 +23,53 @@ def new_tab(name, pl=True):
 
 async def register_panel(hass, title, replace=False):
     if replace:
-        frontend.async_remove_panel(hass, "mylists")
+        frontend.async_remove_panel(hass, DOMAIN)
     await panel_custom.async_register_panel(
-        hass, "mylists", "mylists-panel", sidebar_title=title,
+        hass, DOMAIN, "mylists-panel", sidebar_title=title,
         sidebar_icon="mdi:cart-outline", module_url=MODULE,
         require_admin=False, trust_external=True)
 
 async def async_setup(hass, config):
     await hass.http.async_register_static_paths([
-        StaticPathConfig("/mylists_assets", str(Path(__file__).parent / "frontend"), False)
+        StaticPathConfig(ASSETS, str(Path(__file__).parent / "frontend"), False)
     ])
     websocket_api.async_register_command(hass, get_data)
     websocket_api.async_register_command(hass, mutate)
+    websocket_api.async_register_command(hass, set_selected)
     return True
 
 async def async_setup_entry(hass, entry):
-    store = Store(hass, 1, "mylists.data")
-    data = await store.async_load()
-    if data is None:
+    path = hass.config.path(STORAGE_DIR, STORAGE_KEY)
+    payload = await hass.async_add_executor_job(load_json, path, None)
+    if payload is None:
         pl = hass.config.language.startswith("pl")
-        data = {"title": "Moje listy" if pl else "My lists", "revision": 0,
-                "tabs": [new_tab("Zakupy" if pl else "Shopping", pl)]}
-        await store.async_save(data)
-    hass.data[DOMAIN] = {"store": store, "data": data, "lock": asyncio.Lock()}
+        saved = {"title": "MyLists", "revision": 0, "instance": uuid4().hex,
+                 "tabs": [new_tab("Zakupy" if pl else "Shopping", pl)], "receipts": {}}
+        await save_data(hass, path, saved, saved["receipts"])
+    else:
+        if payload["version"] != 1 or payload["key"] != STORAGE_KEY:
+            raise ValueError("Unsupported MyLists storage format")
+        saved = payload["data"]
+        if "instance" not in saved or "receipts" not in saved:
+            # Upgrade 1.2.4 in place. Keep the existing list data and IDs.
+            if "instance" not in saved:
+                saved["instance"] = uuid4().hex
+            saved.setdefault("receipts", {})
+            await save_data(hass, path, saved, saved["receipts"])
+    data = {key: value for key, value in saved.items() if key != "receipts"}
+    hass.data[DOMAIN] = {"path": path, "data": data, "receipts": saved["receipts"],
+                         "lock": asyncio.Lock()}
     await register_panel(hass, data["title"])
     return True
 
 async def async_unload_entry(hass, entry):
-    frontend.async_remove_panel(hass, "mylists")
-    hass.data.pop(DOMAIN, None)
+    state = hass.data[DOMAIN]
+    async with state["lock"]:
+        frontend.async_remove_panel(hass, DOMAIN)
+        hass.data.pop(DOMAIN)
     return True
 
-@websocket_api.websocket_command({vol.Required("type"): "mylists/get"})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/get"})
 @websocket_api.async_response
 async def get_data(hass, connection, msg):
     state = hass.data.get(DOMAIN)
@@ -131,7 +150,7 @@ def move(items, item, value):
         items[index], items[target] = items[target], items[index]
 
 @websocket_api.websocket_command({
-    vol.Required("type"): "mylists/mutate",
+    vol.Required("type"): f"{DOMAIN}/mutate",
     vol.Required("op"): str,
     vol.Required("args"): dict,
 })
@@ -145,6 +164,9 @@ async def mutate(hass, connection, msg):
         connection.send_error(msg["id"], "unauthorized", "Only an administrator can rename the sidebar")
         return
     async with state["lock"]:
+        if hass.data.get(DOMAIN) is not state:
+            connection.send_error(msg["id"], "not_loaded", "MyLists is not loaded")
+            return
         data = deepcopy(state["data"])
         try:
             apply(data, msg["op"], msg["args"])
@@ -152,8 +174,58 @@ async def mutate(hass, connection, msg):
             connection.send_error(msg["id"], "invalid_operation", str(err))
             return
         data["revision"] += 1
-        await state["store"].async_save(data)
+        await save_data(hass, state["path"], data, state["receipts"])
         state["data"] = data
         if msg["op"] == "title":
             await register_panel(hass, data["title"], True)
         connection.send_result(msg["id"], data)
+
+async def save_data(hass, path, data, receipts):
+    # Acknowledge only after the list and the receipt have been written together.
+    # Store.async_save can log a write failure without reporting it to the caller.
+    payload = {"version": 1, "minor_version": 1, "key": STORAGE_KEY,
+               "data": {**data, "receipts": receipts}}
+    await hass.async_add_executor_job(
+        partial(save_json, path, payload, private=True, atomic_writes=True)
+    )
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/set_selected",
+    vol.Required("operation"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("instance"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("tab"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("item"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("selected"): bool,
+})
+@websocket_api.async_response
+async def set_selected(hass, connection, msg):
+    state = hass.data.get(DOMAIN)
+    if not state:
+        connection.send_error(msg["id"], "not_loaded", "MyLists is not loaded")
+        return
+
+    async with state["lock"]:
+        if hass.data.get(DOMAIN) is not state:
+            connection.send_error(msg["id"], "not_loaded", "MyLists is not loaded")
+            return
+        data = state["data"]
+        if msg["instance"] != data["instance"]:
+            connection.send_result(msg["id"], {"outcome": "missing", "data": data})
+            return
+
+        operation = f'{connection.user.id}:{msg["operation"]}'
+        outcome = state["receipts"].get(operation)
+        if outcome is None:
+            tab = next((tab for tab in data["tabs"] if tab["id"] == msg["tab"]), None)
+            exists = tab is not None and any(item["id"] == msg["item"] for item in tab["items"])
+            outcome = "applied" if exists else "missing"
+            if exists:
+                data = deepcopy(data)
+                apply(data, "toggle", msg)
+                data["revision"] += 1
+            receipts = {**state["receipts"], operation: outcome}
+            await save_data(hass, state["path"], data, receipts)
+            state.update(data=data, receipts=receipts)
+
+        connection.send_result(msg["id"], {"outcome": outcome, "data": data})

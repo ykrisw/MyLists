@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.5 · Master Main – Stable
+
+- Adopt the project and integration name **MyLists**. The repository target is `ykrisw/MyLists` and the version tag is `v1.2.5`.
+- Browse cached lists and check or uncheck items offline in the open Home Assistant panel. Pending changes are kept in the browser and synchronized in order when HA is reachable.
+- Store each synchronization receipt alongside the list data to make retries safe. Changes for deleted items or tabs are reported and skipped.
+- Upgrade 1.2.4 in place using the same configuration entry, data file, panel URL and preference keys.
+
 ## 1.2.4
 Scale entire Small and Medium list rows (text, checkboxes, height and spacing). Small follows HA sidebar typography and row height; Medium is slightly smaller than 1.2.3. Large, tabs, input fields, edit controls and all other functionality unchanged.
 

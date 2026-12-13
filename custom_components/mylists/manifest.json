@@ -1,7 +1,7 @@
 {
   "domain": "mylists",
-  "name": "MyLists For HA",
-  "version": "1.2.4",
+  "name": "MyLists",
+  "version": "1.2.5",
   "config_flow": true,
   "dependencies": [
     "frontend",
@@ -9,8 +9,8 @@
     "http",
     "websocket_api"
   ],
-  "documentation": "https://github.com/ykrisw/MyLists-For-HA",
-  "issue_tracker": "https://github.com/ykrisw/MyLists-For-HA/issues",
+  "documentation": "https://github.com/ykrisw/MyLists",
+  "issue_tracker": "https://github.com/ykrisw/MyLists/issues",
   "codeowners": [
     "@ykrisw"
   ],
