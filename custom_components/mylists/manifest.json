@@ -1,7 +1,7 @@
 {
   "domain": "mylists",
   "name": "MyLists",
-  "version": "1.2.6-preview.2",
+  "version": "1.2.6",
   "config_flow": true,
   "dependencies": [
     "frontend",
