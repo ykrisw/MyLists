@@ -1,16 +1,238 @@
-/* MyLists For HA 1.2.4 */
-class MyListsPanel extends HTMLElement {
+/* MyLists 1.2.5 */
+import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.5";
+
+class MyListsTestPanel extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:"open"});
     this.edit=false; this.active=null; this.data=null; this.busy=false; this.prefs={size:'large',language:null};
+    this.online = false;
+    this.writes = 0;
+    this.retry = () => this.refresh();
+    this.sleep = () => this.setOnline(false);
+    this.wake = () => {
+      if (document.visibilityState === "visible") this.refresh();
+    };
   }
+
   set hass(value) {
-    this._hass=value;
-    if (!this.started && this.isConnected) this.start();
+    this._hass = value;
+    if (this.session && (this.session.user !== value?.user?.id ||
+        this.session.connection !== value?.connection)) {
+      this.stop();
+    }
+    if (this.isConnected) this.start();
   }
-  connectedCallback(){if(this._hass&&!this.started)this.start();}
-  disconnectedCallback(){clearInterval(this.timer);this.pendingDelete?.remove();this.pendingDelete=null;this.started=false;}
-  async start(){this.started=true;this.loadPrefs();await this.refresh();if(this.isConnected)this.timer=setInterval(()=>this.refresh(),2500);}
+
+  connectedCallback() { this.start(); }
+  disconnectedCallback() { this.stop(); }
+
+  start() {
+    const user = this._hass?.user?.id;
+    const connection = this._hass?.connection;
+    if (this.session || !user || !connection) return;
+    this.session = {user, connection, cache: new ShoppingCache(user)};
+    this.local = null;
+    this.storageError = false;
+    this.toggleError = false;
+    this.syncError = false;
+    this.error = "";
+    this.loadPrefs();
+    connection.addEventListener("ready", this.retry);
+    connection.addEventListener("disconnected", this.sleep);
+    window.addEventListener("online", this.retry);
+    window.addEventListener("offline", this.sleep);
+    window.addEventListener("pageshow", this.retry);
+    window.addEventListener("focus", this.retry);
+    document.addEventListener("visibilitychange", this.wake);
+    this.timer = setInterval(this.retry, 2500);
+    this.render();
+    this.refresh();
+  }
+
+  stop() {
+    if (!this.session) return;
+    this.session.connection.removeEventListener("ready", this.retry);
+    this.session.connection.removeEventListener("disconnected", this.sleep);
+    window.removeEventListener("online", this.retry);
+    window.removeEventListener("offline", this.sleep);
+    window.removeEventListener("pageshow", this.retry);
+    window.removeEventListener("focus", this.retry);
+    document.removeEventListener("visibilitychange", this.wake);
+    clearInterval(this.timer);
+    this.pendingDelete?.remove();
+    this.pendingDelete = null;
+    this.session = null;
+    this.online = false;
+    this.edit = false;
+    this.busy = false;
+    this.writes = 0;
+    this.data = null;
+    this.shadowRoot.replaceChildren();
+  }
+
+  get canEdit() {
+    return this.online && navigator.onLine && !!this.session?.connection.connected &&
+      !this.local?.pending.length && !this.writes;
+  }
+
+  setOnline(online) {
+    const changed = this.online !== online;
+    this.online = online;
+    if (!online) {
+      this.edit = false;
+      this.pendingDelete?.remove();
+      this.pendingDelete = null;
+    }
+    if (changed) this.render();
+  }
+
+  show(state) {
+    if (this.local && this.local.generation >= state.generation) return;
+    this.local = state;
+    this.data = shoppingView(state);
+    if (!this.pendingDelete) this.render();
+  }
+
+  async useCache(session, task) {
+    try {
+      const state = await task;
+      if (this.session === session) {
+        const recovered = this.storageError;
+        this.storageError = false;
+        this.show(state);
+        if (recovered && !this.pendingDelete) this.render();
+      }
+      return state;
+    } catch {
+      if (this.session === session && !this.storageError) {
+        this.storageError = true;
+        if (!this.pendingDelete) this.render();
+      }
+      return null;
+    }
+  }
+
+  async request(session, message) {
+    if (this.session !== session || !navigator.onLine || !session.connection.connected) {
+      throw {code: "connection_lost"};
+    }
+    let timer;
+    try {
+      return await Promise.race([
+        session.connection.sendMessagePromise(message),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject({code: "connection_lost"}), 5000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  connectionError(error) {
+    return !error?.code || ["connection_lost", "not_loaded", "unknown_command"].includes(error.code);
+  }
+
+  message(error) {
+    const text = typeof error === "string" ? error : error?.message;
+    return typeof text === "string" && text.trim() && text !== "[object Object]"
+      ? text : this.t("Operacja nie powiodła się.", "The operation failed.");
+  }
+
+  async refresh() {
+    const session = this.session;
+    if (!session || session.refreshing || this.busy) return;
+    session.refreshing = true;
+    try {
+      const saved = await this.useCache(session, session.cache.read());
+      const snapshot = await this.request(session, {type: "mylists/get"});
+      if (this.session !== session) return;
+      this.error = "";
+      this.setOnline(navigator.onLine && session.connection.connected);
+      if (!saved) {
+        this.data = snapshot;
+        if (!this.pendingDelete) this.render();
+        return;
+      }
+      let state = await this.useCache(session, session.cache.save(snapshot));
+      while (this.session === session && !this.busy && state?.pending.length) {
+        const operation = state.pending[0];
+        const result = await this.request(session, {type: "mylists/set_selected", ...operation});
+        if (!["applied", "missing"].includes(result?.outcome) || !result?.data?.instance) {
+          throw {code: "invalid_result"};
+        }
+        state = await this.useCache(session, session.cache.acknowledge(operation.operation, result));
+      }
+      if (this.session === session && this.syncError) {
+        this.syncError = false;
+        if (!this.pendingDelete) this.render();
+      }
+    } catch (error) {
+      if (this.session !== session) return;
+      if (this.connectionError(error)) {
+        this.setOnline(false);
+      } else if (!this.syncError) {
+        this.syncError = true;
+        this.error = this.message(error);
+        if (!this.pendingDelete) this.render();
+      }
+    } finally {
+      session.refreshing = false;
+    }
+  }
+
+  async toggle(args) {
+    const session = this.session;
+    if (!session || !this.data || this.busy) return;
+    this.writes += 1;
+    try {
+      // Render the move once IndexedDB has committed the operation, before contacting HA.
+      const state = await this.useCache(session, session.cache.enqueue(args, this.data.instance));
+      if (this.session === session && this.toggleError !== !state) {
+        this.toggleError = !state;
+        this.render();
+      }
+    } finally {
+      if (this.session === session) {
+        this.writes -= 1;
+        this.updateEditControls();
+        this.refresh();
+      }
+    }
+  }
+
+  async act(op,args={}) {
+    const session = this.session;
+    if (this.busy || !this.canEdit) return;
+    this.busy = true;
+    try {
+      const snapshot = await this.request(session, {type:"mylists/mutate",op,args});
+      if (this.session !== session) return;
+      const saved = await this.useCache(session, session.cache.save(snapshot));
+      if (!saved) this.data = snapshot;
+      return true;
+    } catch (error) {
+      if (this.session !== session) return;
+      if (this.connectionError(error)) {
+        this.setOnline(false);
+        alert(this.t("Brak połączenia z HA. Sprawdź listę po połączeniu.",
+          "Connection to HA lost. Check the list after reconnecting."));
+      } else {
+        alert(this.message(error));
+      }
+    } finally {
+      if (this.session === session) {
+        this.busy = false;
+        this.render();
+      }
+    }
+  }
+
+  updateEditControls() {
+    for (const control of this.shadowRoot.querySelectorAll("[data-online]")) {
+      control.disabled = !this.canEdit;
+    }
+  }
   get pl(){return (this.prefs.language||this._hass?.language||navigator.language).startsWith("pl");}
   loadPrefs(){
     try{const p=JSON.parse(localStorage.getItem(this.prefKey)||"{}");this.prefs={size:["small","medium","large"].includes(p.size)?p.size:"large",language:["pl","en"].includes(p.language)?p.language:null};}catch(e){}
@@ -24,20 +246,6 @@ class MyListsPanel extends HTMLElement {
     select.onchange=()=>this.setPref(key,select.value);return select;
   }
   t(pl,en){return this.pl?pl:en;}
-  async refresh(){
-    if(this.busy||this.pendingDelete||!this._hass)return;
-    try {
-      const d=await this._hass.callWS({type:"mylists/get"});
-      if(!this.busy&&!this.pendingDelete&&(!this.data||d.revision>this.data.revision)){this.data=d;this.render();}
-    }catch(e){if(!this.data){this.error=e.message||String(e);this.render();}}
-  }
-  async act(op,args={}){
-    if(this.busy)return;
-    this.busy=true;
-    try{this.data=await this._hass.callWS({type:"mylists/mutate",op,args});}
-    catch(e){alert(e.message||String(e));}
-    finally{this.busy=false;this.render();}
-  }
   node(tag,txt,cls){
     const e=document.createElement(tag);
     if(txt!==undefined)e.textContent=txt;
@@ -48,13 +256,13 @@ class MyListsPanel extends HTMLElement {
     e.setAttribute("aria-label",label);e.onclick=fn;return e;
   }
   rename(op,args,old){
-    if(!this.edit)return;
+    if(!this.edit||!this.canEdit)return;
     this.nameDialog(this.t("Nowa nazwa","New name"),old,v=>{
       if(this.edit&&v!==old)this.act(op,{...args,name:v});
     });
   }
   nameDialog(title,old,onSave){
-    if(this.busy||this.pendingDelete)return;
+    if(this.busy||this.pendingDelete||!this.canEdit)return;
     const root=this.shadowRoot, previous=root.activeElement;
     const overlay=this.node("div",undefined,"delete-confirm");
     const dialog=this.node("div",undefined,"delete-dialog name-dialog");
@@ -87,7 +295,7 @@ class MyListsPanel extends HTMLElement {
     this.pendingDelete=overlay;root.append(overlay);input.focus();input.select();
   }
   remove(op,args,label){
-    if(!this.edit||this.busy)return;
+    if(!this.edit||this.busy||!this.canEdit)return;
     const root=this.shadowRoot;
     if(root.querySelector(".delete-confirm"))return;
     const overlay=this.node("div",undefined,"delete-confirm");
@@ -144,6 +352,9 @@ class MyListsPanel extends HTMLElement {
     .name-dialog button:disabled{opacity:.5;cursor:default}
     .add{margin-top:12px}
     input[type=text]{background:var(--primary-background-color);border:1px solid var(--divider-color);border-radius:8px;color:inherit;font:inherit;font-size:16px;min-height:46px;padding:10px;flex:1;min-width:0}
+    .connection{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:var(--secondary-text-color);font-size:12px}
+    .connection button{min-height:28px;padding:2px 7px}
+    :disabled{opacity:.55;cursor:default}
     .empty{color:var(--secondary-text-color);padding:8px 0;font-size:15px}
     @media(max-width:600px){main{padding:8px 10px 24px}section{padding:10px 12px}label{font-size:32px}.item{min-height:99.2px}.icon{min-width:34px;padding:3px}.bar{padding:8px 10px}.item:has(>button){flex-wrap:wrap}.item:has(>button)>label{flex-basis:100%}}
     .bar-actions{display:flex;align-items:center;justify-content:flex-end;gap:20px;margin-left:auto;flex:0 0 auto}
@@ -173,7 +384,7 @@ class MyListsPanel extends HTMLElement {
     `;root.append(css);
     const bar=this.node("div",undefined,"bar");
     const menu=document.createElement("ha-menu-button");menu.hass=this._hass;menu.narrow=this.narrow;bar.append(menu);
-    bar.append(this.node("h1",this.data?.title||"MyLists For HA"));
+    bar.append(this.node("h1",this.data?.title||"MyLists"));
     if(this.data){
       const actions=this.node("div",undefined,"bar-actions");
       if(this.edit){
@@ -191,12 +402,48 @@ class MyListsPanel extends HTMLElement {
       }
       const finish=this.node("div",undefined,"action-group");
       if(this.edit&&this._hass.user?.is_admin)finish.append(this.button("✎",()=>this.rename("title",{},this.data.title),"icon",this.t("Nazwa panelu","Panel name")));
-      finish.append(this.button(this.edit?this.t("Gotowe","Done"):this.t("Edytuj","Edit"),()=>{this.edit=!this.edit;this.render();},this.edit?"active":""));
+      const edit = this.button(this.edit?this.t("Gotowe","Done"):this.t("Edytuj","Edit"),
+        ()=>{if(this.edit||this.canEdit){this.edit=!this.edit;this.render();}},this.edit?"active":"");
+      edit.dataset.online = "";
+      finish.append(edit);
       actions.append(finish);bar.append(actions);
     }
     root.append(bar);
     const main=this.node("main");main.dataset.size=this.prefs.size;root.append(main);
-    if(!this.data){main.append(this.node("p",this.error||this.t("Ładowanie…","Loading…")));return;}
+    const pending = this.local?.pending.length ?? 0;
+    const status = this.node("div", undefined, "connection");
+    const label = this.online ? this.t("Połączono","Online") : this.t("Bez połączenia","Offline");
+    const queue = pending && (this.online && !this.syncError
+      ? this.t("Synchronizacja","Syncing") : this.t("Oczekuje","Pending")) + " (" + pending + ")";
+    const notice = this.node("span", queue ? label + " · " + queue : label);
+    notice.setAttribute("role", "status");
+    status.append(notice);
+    if (this.storageError) status.append(this.node("span", this.t(
+      "Bufor lokalny niedostępny. Sprawdź ustawienia lub miejsce w przeglądarce.",
+      "Local cache unavailable. Check browser settings or storage space."), "danger"));
+    if (this.toggleError) status.append(this.node("span", this.t(
+      "Zmiana nie została zapisana. Spróbuj ponownie.", "Change could not be saved. Try again."), "danger"));
+    if (this.syncError && pending) status.append(this.node("span", this.t(
+      "Synchronizacja wstrzymana. Ponawiam próbę.", "Sync paused. Retrying."), "danger"));
+    if (this.local?.conflicts) {
+      const count = this.local.conflicts;
+      status.append(this.node("span", this.t(
+        "Pominięto zmiany (produkt lub lista już niedostępne): ",
+        "Changes skipped (item or list no longer available): ") + count, "danger"));
+      status.append(this.button(this.t("OK","OK"), () => {
+        const session = this.session;
+        if (session) this.useCache(session, session.cache.clearConflicts());
+      }));
+    }
+    main.append(status);
+    this.updateEditControls();
+    if(!this.data){
+      main.append(this.node("p", this.error || (this.online
+        ? this.t("Ładowanie…","Loading…")
+        : this.t("Brak zapisanych list. Otwórz panel po połączeniu z HA.",
+          "No saved lists. Open this panel while connected to HA."))));
+      return;
+    }
     const tabs=this.data.tabs;
     if(!tabs.some(t=>t.id===this.active))this.active=tabs[0]?.id;
     const nav=this.node("div",undefined,"tabs");main.append(nav);
@@ -209,10 +456,14 @@ class MyListsPanel extends HTMLElement {
       }
       nav.append(wrap);
     }
-    if((this.edit||!tabs.length)&&tabs.length<10)nav.append(this.button("+",()=>{
+    if((this.edit||!tabs.length)&&tabs.length<10){
+      const newTab = this.button("+",()=>{
       this.nameDialog(this.t("Nazwa zakładki","Tab name"),"",v=>this.act("add_tab",{name:v,pl:this.pl}));
-    },"icon",this.t("Dodaj zakładkę","Add tab")));
-    const tab=tabs.find(t=>t.id===this.active);if(!tab)return;
+      },"icon",this.t("Dodaj zakładkę","Add tab"));
+      newTab.dataset.online = "";
+      nav.append(newTab);
+    }
+    const tab=tabs.find(t=>t.id===this.active);if(!tab){this.updateEditControls();return;}
     for(const buy of [true,false]){
       const section=this.node("section",undefined,buy?"buy":"general");
       const heading=this.node("div",undefined,"heading");
@@ -224,7 +475,7 @@ class MyListsPanel extends HTMLElement {
       for(const item of list){
         const row=this.node("div",undefined,"item"), lab=this.node("label");
         const cb=document.createElement("input");cb.type="checkbox";cb.checked=buy;
-        cb.onchange=()=>{const desired=cb.checked;cb.checked=buy;this.act("toggle",{tab:tab.id,item:item.id,selected:desired});};
+        cb.onchange=()=>{const desired=cb.checked;cb.checked=buy;this.toggle({tab:tab.id,item:item.id,selected:desired});};
         lab.append(cb,this.node("span",item.name));row.append(lab);
         if(this.edit){
           this.controls(row,"rename",{tab:tab.id,item:item.id},item.name,"move");
@@ -235,9 +486,24 @@ class MyListsPanel extends HTMLElement {
       const form=this.node("form",undefined,"add"), input=document.createElement("input");
       input.type="text";input.maxLength=120;input.placeholder=this.t("Dodaj pozycję","Add item");input.dataset.draft=tab.id+String(buy);input.value=drafts[input.dataset.draft]||"";
       const add=this.node("button","+","icon");add.type="submit";add.setAttribute("aria-label",input.placeholder);
-      form.append(input,add);form.onsubmit=e=>{e.preventDefault();const v=input.value.trim();if(v&&!this.busy){input.value="";this.act("add",{tab:tab.id,name:v,selected:buy});}};section.append(form);main.append(section);
+      input.dataset.online = add.dataset.online = "";
+      form.append(input,add);
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        const name=input.value.trim();
+        if (!name || this.busy || !this.canEdit) return;
+        input.value="";
+        const saved = await this.act("add",{tab:tab.id,name,selected:buy});
+        if (!saved) {
+          const current = Array.from(root.querySelectorAll("input[data-draft]"))
+            .find(field => field.dataset.draft === input.dataset.draft);
+          if (current && !current.value) current.value = name;
+        }
+      };
+      section.append(form);main.append(section);
     }
+    this.updateEditControls();
     if(focusKey)root.querySelectorAll("input[data-draft]").forEach(e=>{if(e.dataset.draft===focusKey)e.focus();});
   }
 }
-if(!customElements.get("mylists-panel"))customElements.define("mylists-panel",MyListsPanel);
+if(!customElements.get("mylists-panel"))customElements.define("mylists-panel",MyListsTestPanel);
