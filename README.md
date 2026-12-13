@@ -1,6 +1,6 @@
 # MyLists
 
-MyLists is a local, shared shopping-list integration for Home Assistant. This branch is **1.2.6 Preview 1**.
+MyLists is a local, shared shopping-list integration for Home Assistant. This branch is **1.2.6 Preview 2**.
 
 ## Instalacja i aktualizacja z interfejsu
 
@@ -10,7 +10,7 @@ Od Home Assistant 2026.11.0 HACS zastąpił wbudowany **Marketplace**. Użyj Mar
 2. Na karcie MyLists wybierz **Download** albo **Redownload** i wybierz wersję. Preview można wybrać po udostępnieniu jego gałęzi lub tagu na GitHubie.
 3. Z menu **Ustawienia → System** uruchom ponownie Home Assistant. Przy pierwszej instalacji dodaj **MyLists** w **Ustawienia → Urządzenia oraz usługi**. Przy aktualizacji pozostaw istniejący wpis i odśwież panel.
 
-Home Assistant zarządza wpisem konfiguracji. HACS pobiera i usuwa pliki integracji. Te operacje zachowują plik list.
+Home Assistant zarządza wpisem konfiguracji. Marketplace pobiera i usuwa pliki pakietu. Aktualizacja z pozostawieniem wpisu zachowuje listy.
 
 ## Instalator ręczny
 
@@ -19,7 +19,7 @@ Z rozpakowanego pakietu albo lokalnej kopii repozytorium uruchom wybrany tryb.
 | Polecenie | Działanie |
 | --- | --- |
 | `sh ./install.sh install` | Czysta instalacja, aktualizacja lub reinstalacja. Przed podmianą instalator tworzy kopię istniejącego kodu i danych. |
-| `sh ./install.sh uninstall` | Usuwa MyLists i jego wpis konfiguracji. Dane, kopie i ustawienia przeglądarki pozostają. |
+| `sh ./install.sh uninstall` | Usuwa MyLists i jego wpis konfiguracji, zachowując dane, kopie i ustawienia przeglądarki do reinstalacji. |
 | `sh ./install.sh purge` | Po wpisaniu `PURGE MYLISTS` usuwa pliki, wpisy konfiguracji, dane, kopie i rozpoznane pozostałości MyLists oraz MyLists TEST. |
 | `sh ./install.sh rollback mylists.XXXXXX` | Przywraca poprzedni kod z kopii. Zachowuje aktualne listy. |
 | `sh ./install.sh restore-data mylists.XXXXXX` | Zapisuje kopię bieżącego stanu i przywraca plik list. Najpierw wyłącz wpis MyLists w interfejsie HA, a po przywróceniu włącz go ponownie. |
@@ -32,22 +32,14 @@ Instalator nie zatrzymuje Core. Po zmianie plików uruchom ponownie HA z **Ustaw
 
 ## Odinstalowanie i czyszczenie
 
-**Z zachowaniem danych.** Usuń wpis MyLists z **Ustawienia → Urządzenia oraz usługi**. Jeśli pakiet jest zarządzany przez Marketplace, usuń go z karty MyLists w Marketplace. Restart HA kończy usuwanie kodu z pamięci. Samo usunięcie wpisu zachowuje listy.
+1. Otwórz **Ustawienia → Urządzenia oraz usługi → MyLists → Usuń** i potwierdź. Usunięcie ostatniego wpisu MyLists trwale usuwa listy, własne kopie zapasowe, pozostałości tymczasowe i pamięć podręczną ikon MyLists.
+2. Przy instalacji z Marketplace Home Assistant może wyświetlić kolejne natywne potwierdzenie usunięcia pakietu. Potwierdź, aby usunąć pliki integracji. Następny restart Core zwalnia pozostałe w pamięci moduły i trasy. Pakiet zainstalowany ręcznie pozostaje na dysku do usunięcia instalatorem.
 
-**Pełne czyszczenie bez Terminala.**
+Po ponownej instalacji panel pokazuje jedną pustą zakładkę **Zakupy** lub **Shopping**. Nowa instalacja ma inny identyfikator, dlatego panel pomija zapisane listy i kolejki poprzedniej instalacji. Stara karta całkowicie odłączona od HA może nadal wyświetlać swoją lokalną kopię do odzyskania połączenia.
 
-1. Zsynchronizuj kolejki. W każdym używanym profilu otwórz stronę czyszczenia przeglądarki opisaną niżej, zanim usuniesz pakiet.
-2. W instalacji ręcznej przejdź od razu do kroku 3. Jeśli pakietem zarządza Marketplace lub HACS, najpierw usuń wpis MyLists w **Urządzenia oraz usługi**. Następnie odinstaluj pakiet w Marketplace lub HACS i usuń niestandardowe repozytorium MyLists. Wykonaj kolejny krok przed restartem HA, gdy akcja MyLists jest jeszcze dostępna.
-3. Jako administrator otwórz **Narzędzia deweloperskie → Akcje** i wybierz **Purge MyLists / Usuń całkowicie MyLists** (`mylists.purge`). Wpisz `PURGE MYLISTS` i wykonaj akcję. Usuwa ona dane, kopie, wpisy i pliki MyLists oraz MyLists TEST. Jeśli Marketplace lub HACS nadal zarządza repozytorium, akcja przerwie się przed czyszczeniem.
-4. Po pomyślnym wykonaniu akcji zrestartuj HA z **Ustawienia → System**. Restart czyści moduły i trasy zasobów, które Core trzyma w pamięci.
+Marketplace może przechowywać wpis katalogowy repozytorium i ponownie pobrać publiczną ikonę. Kopie całego Home Assistant, ręczne kopie poza katalogami MyLists oraz odrębna integracja MyLists TEST podlegają własnym mechanizmom usuwania. Jeśli HA zgłosi w dzienniku błąd czyszczenia, na przykład przez brak uprawnień do zapisu, usuń przyczynę i ponów operację po ponownym dodaniu MyLists.
 
-Jeżeli Core został zrestartowany po wcześniejszym usunięciu pakietu, akcja może zniknąć. Można wtedy ponownie dodać MyLists i powtórzyć kroki albo użyć instalatora terminalowego. Akcja graficzna odmawia działania przy pozostawionej blokadzie instalatora. Po sprawdzeniu, że żaden instalator nie działa, można użyć terminalowego `purge --stale-locks`.
-
-**Pełne czyszczenie z Terminala.** Najpierw zsynchronizuj kolejki i wyczyść dane przeglądarek zgodnie z następną sekcją. Usuń niestandardowe repozytorium MyLists z Marketplace lub HACS, jeśli go używasz. Następnie uruchom `sh ./install.sh purge`, wpisz wymagane potwierdzenie i po zakończeniu zrestartuj HA. Kolejna instalacja po purge tworzy pustą zakładkę **Zakupy** lub **Shopping**.
-
-Jeśli wpisy nadal istnieją, instalator usuwa je przez API HA. Potrzebuje `jq`, `curl` oraz tokenu administratora Home Assistant. Token można podać w ukrytym monicie lub przekazać w `HA_TOKEN`. Adres API ustawia `HA_URL` (domyślnie `http://homeassistant:8123`). Dla zdalnych hostów użyj HTTPS. Alternatywnie usuń w UI wpisy **MyLists** i **MyLists TEST** przed purge. Po zatwierdzeniu usunięcia przez HA i zapisaniu zmiany instalator może dokończyć czyszczenie plików bez tokenu. Jeśli HA zażąda restartu przy usuwaniu wpisu, zrestartuj go w UI, a następnie ponów polecenie.
-
-Purge obejmuje wyłącznie katalogi MyLists, ich pliki danych, własne kopie, znane pliki tymczasowe oraz cache kodu w katalogach integracji. Kopie całego Home Assistant, ręcznie skopiowane katalogi poza tymi ścieżkami i wspólne rejestry innych integracji pozostają pod zarządem HA lub administratora.
+**Alternatywa terminalowa.** `sh ./install.sh uninstall` usuwa ręcznie zainstalowany kod i wpis, zachowując dane do reinstalacji. `sh ./install.sh purge` obsługuje także pozostałości MyLists TEST. Jeśli wpisy nadal istnieją, instalator terminalowy usuwa je przez API HA przy użyciu `jq`, `curl` i tokenu administratora. Adres API ustawia `HA_URL` (domyślnie `http://homeassistant:8123`). Wersja terminalowa wymaga własnego potwierdzenia.
 
 ### Dane przeglądarek
 
@@ -57,7 +49,7 @@ Na każdym urządzeniu, w każdym profilu i pod każdym adresem HA, na którym u
 2. Przed odinstalowaniem otwórz `/mylists_assets/clear-browser.html` pod tym samym adresem Home Assistant. Pozostaw tę kartę otwartą, jeżeli zamierzasz dokończyć czyszczenie po usunięciu panelu.
 3. Zaznacz potwierdzenie i wybierz **Usuń dane MyLists**. Zamknij kartę po komunikacie o zakończeniu.
 
-Strona usuwa tylko bazy IndexedDB `mylists.offline`, `mylists_test.offline` i klucze preferencji zaczynające się od `mylists.preferences.` lub `mylists_test.preferences.`. Sesja HA i dane innych integracji są zachowane. Przeglądarka izoluje dane według profilu i adresu, więc serwer nie może wyczyścić pamięci innych urządzeń. Po purge otwieraj panel dopiero po zakończeniu czyszczenia, żeby wcześniej otwarta karta nie odtworzyła bufora.
+Strona usuwa tylko bazy IndexedDB `mylists.offline`, `mylists_test.offline` i klucze preferencji zaczynające się od `mylists.preferences.` lub `mylists_test.preferences.`. Sesja HA i dane innych integracji są zachowane. Przeglądarka izoluje dane według profilu i adresu, więc serwer nie może wyczyścić pamięci innych urządzeń. Ręczne czyszczenie jest opcjonalne i można go użyć do fizycznego skasowania starych kopii z przeglądarki.
 
 ## Shopping offline / Zakupy offline
 

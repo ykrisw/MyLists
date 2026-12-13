@@ -51,8 +51,14 @@ export class ShoppingCache {
     return this.transaction();
   }
 
-  save(snapshot) {
-    return this.transaction(state => acceptSnapshot(state, snapshot));
+  save(snapshot, previousInstance = snapshot.instance) {
+    return this.transaction(state => {
+      const current = state.snapshot?.instance;
+      // A response from a previous installation can arrive after another tab
+      // has already accepted the new installation.
+      if (current && current !== previousInstance && current !== snapshot.instance) return false;
+      return acceptSnapshot(state, snapshot);
+    });
   }
 
   enqueue(args, instance) {
@@ -60,6 +66,7 @@ export class ShoppingCache {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const operation = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
     return this.transaction(state => {
+      if (state.snapshot?.instance !== instance) return false;
       state.pending.push({...args, instance, operation});
       return true;
     });
@@ -87,6 +94,10 @@ export class ShoppingCache {
 function acceptSnapshot(state, snapshot) {
   if (state.snapshot?.instance === snapshot.instance && state.snapshot.revision >= snapshot.revision) {
     return false;
+  }
+  if (state.snapshot?.instance !== snapshot.instance) {
+    state.pending = [];
+    state.conflicts = 0;
   }
   state.snapshot = snapshot;
   return true;

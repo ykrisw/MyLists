@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.6 Preview 2
+
+- Standardowe usunięcie integracji w Home Assistant usuwa listy, kopie i pozostałości serwerowe MyLists. Natywne potwierdzenie Marketplace usuwa pakiet.
+- Czysta reinstalacja pomija migawkę i kolejkę offline poprzedniej instalacji.
+
 ## 1.2.6 Preview 1
 
 - Instalator rozróżnia instalację, aktualizację i reinstalację oraz obsługuje uninstall, purge, rollback i restore-data.
