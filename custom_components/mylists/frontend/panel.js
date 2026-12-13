@@ -1,5 +1,5 @@
-/* MyLists 1.2.6 */
-import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.6";
+/* MyLists 1.2.7 Preview 1 */
+import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.7-preview.1";
 
 class MyListsTestPanel extends HTMLElement {
   constructor() {
@@ -237,7 +237,11 @@ class MyListsTestPanel extends HTMLElement {
       control.disabled = !this.canEdit;
     }
   }
-  get pl(){return (this.prefs.language||this._hass?.language||navigator.language).startsWith("pl");}
+  get pl() {
+    const language = this.prefs.language || this.panel?.config?.default_language ||
+      this._hass?.language || navigator.language;
+    return language.startsWith("pl");
+  }
   loadPrefs(){
     try{const p=JSON.parse(localStorage.getItem(this.prefKey)||"{}");this.prefs={size:["small","medium","large"].includes(p.size)?p.size:"large",language:["pl","en"].includes(p.language)?p.language:null};}catch(e){}
   }

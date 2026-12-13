@@ -16,7 +16,7 @@ from .maintenance import async_remove_data
 
 DOMAIN = "mylists"
 ASSETS = f"/{DOMAIN}_assets"
-MODULE = f"{ASSETS}/panel.js?v=1.2.6"
+MODULE = f"{ASSETS}/panel.js?v=1.2.7-preview.1"
 STORAGE_KEY = f"{DOMAIN}.data"
 
 def new_tab(name, pl=True):
@@ -29,7 +29,7 @@ async def register_panel(hass, data, replace=False):
     await panel_custom.async_register_panel(
         hass, DOMAIN, "mylists-panel", sidebar_title=data["title"],
         sidebar_icon="mdi:cart-outline", module_url=MODULE,
-        config={"instance": data["instance"]},
+        config={"instance": data["instance"], "default_language": data.get("default_language")},
         require_admin=False, trust_external=True)
 
 async def async_setup(hass, config):
@@ -45,9 +45,9 @@ async def async_setup_entry(hass, entry):
     path = hass.config.path(STORAGE_DIR, STORAGE_KEY)
     payload = await hass.async_add_executor_job(load_json, path, None)
     if payload is None:
-        pl = hass.config.language.startswith("pl")
         saved = {"title": "MyLists", "revision": 0, "instance": uuid4().hex,
-                 "tabs": [new_tab("Zakupy" if pl else "Shopping", pl)], "receipts": {}}
+                 "default_language": "en", "tabs": [new_tab("Shopping", pl=False)],
+                 "receipts": {}}
         await save_data(hass, path, saved, saved["receipts"])
     else:
         if payload["version"] != 1 or payload["key"] != STORAGE_KEY:
