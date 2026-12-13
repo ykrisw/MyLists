@@ -1,5 +1,5 @@
-/* MyLists 1.2.7 Preview 1 */
-import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.7-preview.1";
+/* MyLists 1.2.7 */
+import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.7";
 
 class MyListsTestPanel extends HTMLElement {
   constructor() {

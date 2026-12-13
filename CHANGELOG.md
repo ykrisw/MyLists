@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.7 Preview 1
+## 1.2.7 · Master Main – Stable
 
 - Czysta instalacja domyślnie używa języka angielskiego, z zakładką **Shopping** oraz sekcjami **To buy** i **General list**. Aktualizacja zachowuje istniejące listy, nazwy i preferencje.
 

@@ -1,23 +1,23 @@
 # MyLists
 
-MyLists is a local, shared shopping-list integration for Home Assistant. Wersja **1.2.7 Preview 1**.
+MyLists is a local, shared shopping-list integration for Home Assistant. Wersja **1.2.7 · Master Main – Stable**.
 
 ## Zalecana instalacja i aktualizacja przez Marketplace
 
-MyLists wymaga Home Assistant 2026.11.0 lub nowszego. Oficjalny pakiet, instalator terminalowy i kod źródłowy są dostępne na stronie [wydania testowego MyLists 1.2.7 Preview 1](https://github.com/ykrisw/MyLists/releases/tag/v1.2.7-preview.1).
+MyLists wymaga Home Assistant 2026.11.0 lub nowszego. Oficjalny pakiet, instalator terminalowy i kod źródłowy są dostępne na stronie [wydania MyLists 1.2.7](https://github.com/ykrisw/MyLists/releases/tag/v1.2.7).
 
 1. W **Marketplace → Custom repositories** dodaj `https://github.com/ykrisw/MyLists` jako **Integration**.
-2. Na karcie **MyLists** włącz wyświetlanie wersji beta i wybierz **v1.2.7-preview.1**. Aby zmienić wersję zainstalowanego pakietu, użyj **Redownload**.
+2. Na karcie **MyLists** wybierz pobranie lub aktualizację do stabilnej wersji **1.2.7**. Aby zmienić wersję zainstalowanego pakietu, użyj **Redownload**.
 3. Z menu **Ustawienia → System** uruchom ponownie Home Assistant. Przy pierwszej instalacji dodaj **MyLists** w **Ustawienia → Urządzenia oraz usługi**. Przy aktualizacji pozostaw istniejący wpis i odśwież panel.
 
 Home Assistant zarządza wpisem konfiguracji. Marketplace pobiera i usuwa pliki pakietu. Aktualizacja z pozostawieniem wpisu zachowuje listy.
 
 ## Instalator terminalowy
 
-Przy instalacji ręcznej pobierz [install.sh z wydania testowego 1.2.7 Preview 1](https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.7-preview.1/install.sh). Instalator pobierze archiwum tej samej wersji, jeśli kodu integracji nie ma obok skryptu.
+Przy instalacji ręcznej pobierz [install.sh z wydania 1.2.7](https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.7/install.sh). Instalator pobierze archiwum tej samej wersji, jeśli kodu integracji nie ma obok skryptu.
 
 ```sh
-curl -fL https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.7-preview.1/install.sh -o install.sh
+curl -fL https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.7/install.sh -o install.sh
 sh ./install.sh install
 ```
 
