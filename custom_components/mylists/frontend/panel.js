@@ -1,5 +1,5 @@
 /* MyLists 1.2.5 */
-import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.5";
+import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.6-preview.2";
 
 class MyListsTestPanel extends HTMLElement {
   constructor() {
@@ -30,7 +30,9 @@ class MyListsTestPanel extends HTMLElement {
     const user = this._hass?.user?.id;
     const connection = this._hass?.connection;
     if (this.session || !user || !connection) return;
-    this.session = {user, connection, cache: new ShoppingCache(user)};
+    this.session = {
+      user, connection, cache: new ShoppingCache(user), instance: this.panel?.config?.instance
+    };
     this.local = null;
     this.storageError = false;
     this.toggleError = false;
@@ -99,7 +101,7 @@ class MyListsTestPanel extends HTMLElement {
       if (this.session === session) {
         const recovered = this.storageError;
         this.storageError = false;
-        this.show(state);
+        if (state.snapshot?.instance === session.instance) this.show(state);
         if (recovered && !this.pendingDelete) this.render();
       }
       return state;
@@ -147,6 +149,7 @@ class MyListsTestPanel extends HTMLElement {
       const saved = await this.useCache(session, session.cache.read());
       const snapshot = await this.request(session, {type: "mylists/get"});
       if (this.session !== session) return;
+      session.instance = snapshot.instance;
       this.error = "";
       this.setOnline(navigator.onLine && session.connection.connected);
       if (!saved) {
@@ -154,8 +157,9 @@ class MyListsTestPanel extends HTMLElement {
         if (!this.pendingDelete) this.render();
         return;
       }
-      let state = await this.useCache(session, session.cache.save(snapshot));
-      while (this.session === session && !this.busy && state?.pending.length) {
+      let state = await this.useCache(session, session.cache.save(snapshot, saved.snapshot?.instance));
+      while (this.session === session && !this.busy &&
+          state?.snapshot?.instance === snapshot.instance && state.pending.length) {
         const operation = state.pending[0];
         const result = await this.request(session, {type: "mylists/set_selected", ...operation});
         if (!["applied", "missing"].includes(result?.outcome) || !result?.data?.instance) {

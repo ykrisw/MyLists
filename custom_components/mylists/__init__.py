@@ -12,23 +12,24 @@ from homeassistant.helpers.json import save_json
 from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.util.json import load_json
 
-from .maintenance import async_register_maintenance
+from .maintenance import async_remove_data
 
 DOMAIN = "mylists"
 ASSETS = f"/{DOMAIN}_assets"
-MODULE = f"{ASSETS}/panel.js?v=1.2.6-preview.1"
+MODULE = f"{ASSETS}/panel.js?v=1.2.6-preview.2"
 STORAGE_KEY = f"{DOMAIN}.data"
 
 def new_tab(name, pl=True):
     return {"id": uuid4().hex, "name": name, "buy": "Do kupienia" if pl else "To buy",
             "general": "Lista ogólna" if pl else "General list", "items": [], "queue": []}
 
-async def register_panel(hass, title, replace=False):
+async def register_panel(hass, data, replace=False):
     if replace:
         frontend.async_remove_panel(hass, DOMAIN)
     await panel_custom.async_register_panel(
-        hass, DOMAIN, "mylists-panel", sidebar_title=title,
+        hass, DOMAIN, "mylists-panel", sidebar_title=data["title"],
         sidebar_icon="mdi:cart-outline", module_url=MODULE,
+        config={"instance": data["instance"]},
         require_admin=False, trust_external=True)
 
 async def async_setup(hass, config):
@@ -38,7 +39,6 @@ async def async_setup(hass, config):
     websocket_api.async_register_command(hass, get_data)
     websocket_api.async_register_command(hass, mutate)
     websocket_api.async_register_command(hass, set_selected)
-    async_register_maintenance(hass)
     return True
 
 async def async_setup_entry(hass, entry):
@@ -62,7 +62,7 @@ async def async_setup_entry(hass, entry):
     data = {key: value for key, value in saved.items() if key != "receipts"}
     hass.data[DOMAIN] = {"path": path, "data": data, "receipts": saved["receipts"],
                          "lock": asyncio.Lock()}
-    await register_panel(hass, data["title"])
+    await register_panel(hass, data)
     return True
 
 async def async_unload_entry(hass, entry):
@@ -71,6 +71,13 @@ async def async_unload_entry(hass, entry):
         frontend.async_remove_panel(hass, DOMAIN)
         hass.data.pop(DOMAIN)
     return True
+
+
+async def async_remove_entry(hass, entry):
+    """Delete persisted MyLists state after the last entry is removed."""
+    if not hass.config_entries.async_entries(DOMAIN):
+        await async_remove_data(hass)
+
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/get"})
 @websocket_api.async_response
@@ -180,7 +187,7 @@ async def mutate(hass, connection, msg):
         await save_data(hass, state["path"], data, state["receipts"])
         state["data"] = data
         if msg["op"] == "title":
-            await register_panel(hass, data["title"], True)
+            await register_panel(hass, data, True)
         connection.send_result(msg["id"], data)
 
 async def save_data(hass, path, data, receipts):
