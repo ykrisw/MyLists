@@ -298,7 +298,7 @@ else
   has_domain "$src" mylists || fail "Unexpected source component: $src"
   grep -Eq '"version"[[:space:]]*:[[:space:]]*"1\.2\.6-preview\.1"' "$src/manifest.json" ||
     fail "Unexpected source version"
-  for file in __init__.py config_flow.py strings.json translations/en.json translations/pl.json frontend/panel.js frontend/offline.js frontend/clear-browser.html frontend/clear-browser.js; do
+  for file in __init__.py config_flow.py maintenance.py strings.json translations/en.json translations/pl.json frontend/panel.js frontend/offline.js frontend/clear-browser.html frontend/clear-browser.js; do
     [ -s "$src/$file" ] && [ ! -L "$src/$file" ] || fail "Invalid package file: $file"
   done
   if [ -d "$target" ] && ! grep -Eq '"version"[[:space:]]*:[[:space:]]*"1\.2\.6-preview\.1"' "$target/manifest.json"; then

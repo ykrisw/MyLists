@@ -12,6 +12,8 @@ from homeassistant.helpers.json import save_json
 from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.util.json import load_json
 
+from .maintenance import async_register_maintenance
+
 DOMAIN = "mylists"
 ASSETS = f"/{DOMAIN}_assets"
 MODULE = f"{ASSETS}/panel.js?v=1.2.6-preview.1"
@@ -36,6 +38,7 @@ async def async_setup(hass, config):
     websocket_api.async_register_command(hass, get_data)
     websocket_api.async_register_command(hass, mutate)
     websocket_api.async_register_command(hass, set_selected)
+    async_register_maintenance(hass)
     return True
 
 async def async_setup_entry(hass, entry):
