@@ -32,9 +32,18 @@ Instalator nie zatrzymuje Core. Po zmianie plików uruchom ponownie HA z **Ustaw
 
 ## Odinstalowanie i czyszczenie
 
-**Graficznie.** Usuń wpis MyLists z **Ustawienia → Urządzenia oraz usługi**, następnie usuń pakiet z karty MyLists w Marketplace lub HACS i uruchom ponownie HA. Listy są zachowane do reinstalacji. Przed pełnym czyszczeniem usuń również niestandardowe repozytorium MyLists z Marketplace lub HACS, jeśli było dodane. Instalator wykrywa jego wpis w rejestrze Marketplace lub HACS i odsyła do interfejsu zamiast edytować ten rejestr.
+**Z zachowaniem danych.** Usuń wpis MyLists z **Ustawienia → Urządzenia oraz usługi**. Jeśli pakiet jest zarządzany przez Marketplace, usuń go z karty MyLists w Marketplace. Restart HA kończy usuwanie kodu z pamięci. Samo usunięcie wpisu zachowuje listy.
 
-**Pełne czyszczenie.** Najpierw zsynchronizuj kolejki i wyczyść dane przeglądarek zgodnie z następną sekcją. Usuń niestandardowe repozytorium MyLists z Marketplace lub HACS, jeśli go używasz. Następnie uruchom `sh ./install.sh purge`, wpisz wymagane potwierdzenie i po zakończeniu zrestartuj HA. Kolejna instalacja po purge tworzy pustą zakładkę **Zakupy** lub **Shopping**.
+**Pełne czyszczenie bez Terminala.**
+
+1. Zsynchronizuj kolejki. W każdym używanym profilu otwórz stronę czyszczenia przeglądarki opisaną niżej, zanim usuniesz pakiet.
+2. W instalacji ręcznej przejdź od razu do kroku 3. Jeśli pakietem zarządza Marketplace lub HACS, najpierw usuń wpis MyLists w **Urządzenia oraz usługi**. Następnie odinstaluj pakiet w Marketplace lub HACS i usuń niestandardowe repozytorium MyLists. Wykonaj kolejny krok przed restartem HA, gdy akcja MyLists jest jeszcze dostępna.
+3. Jako administrator otwórz **Narzędzia deweloperskie → Akcje** i wybierz **Purge MyLists / Usuń całkowicie MyLists** (`mylists.purge`). Wpisz `PURGE MYLISTS` i wykonaj akcję. Usuwa ona dane, kopie, wpisy i pliki MyLists oraz MyLists TEST. Jeśli Marketplace lub HACS nadal zarządza repozytorium, akcja przerwie się przed czyszczeniem.
+4. Po pomyślnym wykonaniu akcji zrestartuj HA z **Ustawienia → System**. Restart czyści moduły i trasy zasobów, które Core trzyma w pamięci.
+
+Jeżeli Core został zrestartowany po wcześniejszym usunięciu pakietu, akcja może zniknąć. Można wtedy ponownie dodać MyLists i powtórzyć kroki albo użyć instalatora terminalowego. Akcja graficzna odmawia działania przy pozostawionej blokadzie instalatora. Po sprawdzeniu, że żaden instalator nie działa, można użyć terminalowego `purge --stale-locks`.
+
+**Pełne czyszczenie z Terminala.** Najpierw zsynchronizuj kolejki i wyczyść dane przeglądarek zgodnie z następną sekcją. Usuń niestandardowe repozytorium MyLists z Marketplace lub HACS, jeśli go używasz. Następnie uruchom `sh ./install.sh purge`, wpisz wymagane potwierdzenie i po zakończeniu zrestartuj HA. Kolejna instalacja po purge tworzy pustą zakładkę **Zakupy** lub **Shopping**.
 
 Jeśli wpisy nadal istnieją, instalator usuwa je przez API HA. Potrzebuje `jq`, `curl` oraz tokenu administratora Home Assistant. Token można podać w ukrytym monicie lub przekazać w `HA_TOKEN`. Adres API ustawia `HA_URL` (domyślnie `http://homeassistant:8123`). Dla zdalnych hostów użyj HTTPS. Alternatywnie usuń w UI wpisy **MyLists** i **MyLists TEST** przed purge. Po zatwierdzeniu usunięcia przez HA i zapisaniu zmiany instalator może dokończyć czyszczenie plików bez tokenu. Jeśli HA zażąda restartu przy usuwaniu wpisu, zrestartuj go w UI, a następnie ponów polecenie.
 
