@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.6 Preview 1
+
+- Instalator rozróżnia instalację, aktualizację i reinstalację oraz obsługuje uninstall, purge, rollback i restore-data.
+- Purge obejmuje MyLists TEST, usuwa wpisy przez API HA i nie zatrzymuje Core.
+- Osobna strona pomaga wyczyścić wyłącznie dane MyLists i MyLists TEST w bieżącej przeglądarce.
+
 ## 1.2.5 · Master Main – Stable
 
 - Adopt the project and integration name **MyLists**. The repository target is `ykrisw/MyLists` and the version tag is `v1.2.5`.

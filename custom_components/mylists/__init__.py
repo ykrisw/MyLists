@@ -14,7 +14,7 @@ from homeassistant.util.json import load_json
 
 DOMAIN = "mylists"
 ASSETS = f"/{DOMAIN}_assets"
-MODULE = f"{ASSETS}/panel.js?v=1.2.5"
+MODULE = f"{ASSETS}/panel.js?v=1.2.6-preview.1"
 STORAGE_KEY = f"{DOMAIN}.data"
 
 def new_tab(name, pl=True):
