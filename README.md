@@ -14,10 +14,10 @@ Home Assistant zarządza wpisem konfiguracji. Marketplace pobiera i usuwa pliki 
 
 ## Instalator terminalowy
 
-Przy instalacji ręcznej pobierz [install.sh z wydania 1.2.6](https://github.com/ykrisw/MyLists/releases/download/v1.2.6/install.sh). Instalator pobierze archiwum tej samej wersji, jeśli kodu integracji nie ma obok skryptu.
+Przy instalacji ręcznej pobierz [install.sh z wydania 1.2.6](https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.6/install.sh). Instalator pobierze archiwum tej samej wersji, jeśli kodu integracji nie ma obok skryptu.
 
 ```sh
-curl -fL https://github.com/ykrisw/MyLists/releases/download/v1.2.6/install.sh -o install.sh
+curl -fL https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.6/install.sh -o install.sh
 sh ./install.sh install
 ```
 
