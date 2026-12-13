@@ -33,6 +33,7 @@ target="$parent/mylists"
 storage="$config/.storage"
 data="$storage/mylists.data"
 backups="$config/.mylists-backups"
+brands="$config/.cache/brands"
 test_target="$parent/mylists_test"
 test_data="$storage/mylists_test.data"
 entries_file="$storage/core.config_entries"
@@ -52,7 +53,8 @@ has_domain() {
 
 [ ! -e "$target" ] || has_domain "$target" mylists || fail "Unexpected existing component: $target"
 if [ "$action" = purge ]; then
-  for path in "$test_target" "$test_data" "$storage/hacs" "$config/.mylists_test-backups"; do
+  for path in "$test_target" "$test_data" "$storage/hacs" "$config/.mylists_test-backups" \
+    "$config/.cache" "$brands" "$brands/marketplace" "$brands/integrations"; do
     [ ! -L "$path" ] || fail "Refusing symbolic link: $path"
   done
   [ ! -e "$test_target" ] || has_domain "$test_target" mylists_test ||
@@ -218,6 +220,8 @@ require_package_manager_removal() {
 purge_files() {
   rm -rf -- "$target" "$test_target" "$backups" "$config/.mylists_test-backups"
   rm -f -- "$data" "$test_data" "$storage/hacs/1476017900.hacs"
+  rm -rf -- "$brands/marketplace/mylists" "$brands/integrations/mylists" \
+    "$brands/integrations/mylists_test"
   for residue in "$parent"/.mylists-install.?????? "$config"/.mylists-source.?????? \
     "$storage"/.mylists-restore.?????? "$storage"/mylists.data.corrupt.* \
     "$storage"/mylists_test.data.corrupt.*; do
