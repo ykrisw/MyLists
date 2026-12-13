@@ -1,23 +1,23 @@
 # MyLists
 
-MyLists is a local, shared shopping-list integration for Home Assistant. Wersja **1.2.6 · Master Main – Stable**.
+MyLists is a local, shared shopping-list integration for Home Assistant. Wersja **1.2.7 Preview 1**.
 
 ## Zalecana instalacja i aktualizacja przez Marketplace
 
-MyLists wymaga Home Assistant 2026.11.0 lub nowszego. Oficjalny pakiet, instalator terminalowy i kod źródłowy są dostępne na stronie [wydania MyLists 1.2.6](https://github.com/ykrisw/MyLists/releases/tag/v1.2.6).
+MyLists wymaga Home Assistant 2026.11.0 lub nowszego. Oficjalny pakiet, instalator terminalowy i kod źródłowy są dostępne na stronie [wydania testowego MyLists 1.2.7 Preview 1](https://github.com/ykrisw/MyLists/releases/tag/v1.2.7-preview.1).
 
 1. W **Marketplace → Custom repositories** dodaj `https://github.com/ykrisw/MyLists` jako **Integration**.
-2. Na karcie **MyLists** wybierz pobranie lub aktualizację do stabilnej wersji **1.2.6**. Aby zmienić wersję zainstalowanego pakietu, użyj **Redownload**.
+2. Na karcie **MyLists** włącz wyświetlanie wersji beta i wybierz **v1.2.7-preview.1**. Aby zmienić wersję zainstalowanego pakietu, użyj **Redownload**.
 3. Z menu **Ustawienia → System** uruchom ponownie Home Assistant. Przy pierwszej instalacji dodaj **MyLists** w **Ustawienia → Urządzenia oraz usługi**. Przy aktualizacji pozostaw istniejący wpis i odśwież panel.
 
 Home Assistant zarządza wpisem konfiguracji. Marketplace pobiera i usuwa pliki pakietu. Aktualizacja z pozostawieniem wpisu zachowuje listy.
 
 ## Instalator terminalowy
 
-Przy instalacji ręcznej pobierz [install.sh z wydania 1.2.6](https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.6/install.sh). Instalator pobierze archiwum tej samej wersji, jeśli kodu integracji nie ma obok skryptu.
+Przy instalacji ręcznej pobierz [install.sh z wydania testowego 1.2.7 Preview 1](https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.7-preview.1/install.sh). Instalator pobierze archiwum tej samej wersji, jeśli kodu integracji nie ma obok skryptu.
 
 ```sh
-curl -fL https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.6/install.sh -o install.sh
+curl -fL https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.7-preview.1/install.sh -o install.sh
 sh ./install.sh install
 ```
 
@@ -40,7 +40,7 @@ Instalator nie zatrzymuje Core. Po zmianie plików uruchom ponownie HA z **Ustaw
 1. Otwórz **Ustawienia → Urządzenia oraz usługi → MyLists → Usuń** i potwierdź. Usunięcie ostatniego wpisu MyLists trwale usuwa listy, własne kopie zapasowe, pozostałości tymczasowe i pamięć podręczną ikon MyLists.
 2. Przy instalacji z Marketplace Home Assistant może wyświetlić kolejne natywne potwierdzenie usunięcia pakietu. Potwierdź, aby usunąć pliki integracji. Następny restart Core zwalnia pozostałe w pamięci moduły i trasy. Pakiet zainstalowany ręcznie pozostaje na dysku do usunięcia instalatorem.
 
-Po ponownej instalacji panel pokazuje jedną pustą zakładkę **Zakupy** lub **Shopping**. Nowa instalacja ma inny identyfikator, dlatego panel pomija zapisane listy i kolejki poprzedniej instalacji. Stara karta całkowicie odłączona od HA może nadal wyświetlać swoją lokalną kopię do odzyskania połączenia.
+Po czystej reinstalacji panel pokazuje jedną pustą zakładkę **Shopping** z sekcjami **To buy** i **General list**. Domyślny język nowej instalacji to angielski. Aktualizacja zachowuje zapisane nazwy i wybór języka. Nowa instalacja ma inny identyfikator, dlatego panel pomija zapisane listy i kolejki poprzedniej instalacji. Stara karta całkowicie odłączona od HA może nadal wyświetlać swoją lokalną kopię do odzyskania połączenia.
 
 Home Assistant może odtworzyć pamięć podręczną ikon, a Marketplace może zachować metadane repozytorium, na przykład alias zmiany nazwy. Te wpisy nie przywracają list. Kopie całego Home Assistant, ręczne kopie poza katalogami MyLists oraz odrębna integracja MyLists TEST podlegają własnym mechanizmom usuwania. Jeśli HA zgłosi w dzienniku błąd czyszczenia, na przykład przez brak uprawnień do zapisu, usuń przyczynę i ponów operację po ponownym dodaniu MyLists.
 

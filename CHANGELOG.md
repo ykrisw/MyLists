@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.7 Preview 1
+
+- Czysta instalacja domyślnie używa języka angielskiego, z zakładką **Shopping** oraz sekcjami **To buy** i **General list**. Aktualizacja zachowuje istniejące listy, nazwy i preferencje.
+
 ## 1.2.6 · Master Main – Stable
 
 - Standardowe usunięcie integracji w Home Assistant usuwa listy, kopie i pozostałości serwerowe MyLists. Natywne potwierdzenie Marketplace usuwa pakiet.
