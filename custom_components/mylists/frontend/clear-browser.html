@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyLists browser data / Dane przeglądarki</title>
+<script src="./clear-browser.js" defer></script>
+<h1>MyLists browser data / Dane przeglądarki</h1>
+<p>Close all other MyLists and MyLists TEST panels at this Home Assistant address. Sync pending changes before clearing them.</p>
+<p>Zamknij wszystkie inne panele MyLists i MyLists TEST pod tym adresem Home Assistant. Zsynchronizuj oczekujące zmiany przed ich usunięciem.</p>
+<p>This removes cached lists, pending operations and preferences for both versions from this browser profile and address. Home Assistant sessions and other integrations are untouched.</p>
+<p>To usuwa zapisane listy, oczekujące operacje i preferencje obu wersji w tym profilu przeglądarki i pod tym adresem. Sesje Home Assistant i dane innych integracji pozostaną zachowane.</p>
+<form>
+  <label><input type="checkbox" required> I confirm / Potwierdzam</label>
+  <button type="submit">Clear MyLists data / Usuń dane MyLists</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+</html>
