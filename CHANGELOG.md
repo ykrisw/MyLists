@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.8 Preview 2
+
+- Reorder items and tabs with the left mouse button in edit mode. Right-click opens the browser context menu.
+
 ## 1.2.8 Preview 1
 
 - Reorder items and tabs in edit mode by touching and holding for 650 ms or dragging with the right mouse button. Reordering works offline and synchronizes on reconnection.

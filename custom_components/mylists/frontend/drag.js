@@ -1,5 +1,6 @@
 const HOLD_MS = 650;
 const SCROLL_SLOP = 8;
+const MOUSE_DRAG_SLOP = 5;
 const EDGE = 56;
 
 function scrollContainer(element, horizontal) {
@@ -22,13 +23,13 @@ export class ListDrag {
     row.dataset.reorderId = id;
     const surface = target => !target.closest("input, button.icon");
     row.addEventListener("contextmenu", event => {
-      if (surface(event.target)) event.preventDefault();
+      const touch = event.pointerType === "touch" ||
+        (this.gesture?.row === row && this.gesture.touchId !== undefined);
+      if (touch && surface(event.target)) event.preventDefault();
     });
     row.addEventListener("mousedown", event => {
-      if (event.button !== 2 || !surface(event.target)) return;
-      event.preventDefault();
+      if (event.button !== 0 || event.ctrlKey || !surface(event.target)) return;
       this.begin(row, group, horizontal, event);
-      this.activate();
     });
     row.addEventListener("touchstart", event => {
       if (!surface(event.target) || event.touches.length !== 1) return;
@@ -62,13 +63,23 @@ export class ListDrag {
 
     if (touchId === undefined) {
       listen(window, "mousemove", event => {
-        if (event.buttons & 2) this.position(event);
-        else this.cancel();
+        if (!(event.buttons & 1)) {
+          this.cancel();
+          return;
+        }
+        if (!gesture.active &&
+            Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < MOUSE_DRAG_SLOP) return;
+        if (!gesture.active) {
+          this.activate();
+          if (!gesture.active) return;
+          this.preventDragClick();
+        }
+        event.preventDefault();
+        this.position(event);
       });
       listen(window, "mouseup", event => {
-        if (event.button === 2) this.finish(event);
+        if (event.button === 0) this.finish(event);
       });
-      listen(window, "contextmenu", event => event.preventDefault(), {capture: true});
       return;
     }
 
@@ -100,6 +111,22 @@ export class ListDrag {
     listen(window, "touchcancel", event => {
       if (findTouch(event)) this.cancel();
     });
+  }
+
+  preventDragClick() {
+    // Browsers may still emit a click after a drag or after cancelling with Escape.
+    // A new press or tap belongs to an independent gesture.
+    const controller = new AbortController();
+    const options = {capture: true, signal: controller.signal};
+    const clear = () => controller.abort();
+    window.addEventListener("mousedown", clear, options);
+    window.addEventListener("touchstart", clear, {...options, passive: true});
+    window.addEventListener("click", event => {
+      if (event.button !== 0 || event.detail === 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      clear();
+    }, options);
   }
 
   activate() {
