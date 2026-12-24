@@ -1,6 +1,6 @@
-/* MyLists 1.2.8 Preview 2 */
-import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.8-preview.2";
-import {ListDrag} from "./drag.js?v=1.2.8-preview.2";
+/* MyLists 1.2.8 */
+import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.8";
+import {ListDrag} from "./drag.js?v=1.2.8";
 
 class MyListsTestPanel extends HTMLElement {
   constructor() {

@@ -1,18 +1,15 @@
 # Changelog
 
-## 1.2.8 Preview 2
+## 1.2.8 · Main – Stable
 
-- Reorder items and tabs with the left mouse button in edit mode. Right-click opens the browser context menu.
+- Reorder items and tabs in edit mode with the left mouse button or by holding for 650 ms on a touchscreen. Right-click opens the browser context menu.
+- Reorder cached lists offline and synchronize the new order on reconnection.
 
-## 1.2.8 Preview 1
-
-- Reorder items and tabs in edit mode by touching and holding for 650 ms or dragging with the right mouse button. Reordering works offline and synchronizes on reconnection.
-
-## 1.2.7 · Master Main – Stable
+## 1.2.7 · Main – Stable
 
 - Czysta instalacja domyślnie używa języka angielskiego, z zakładką **Shopping** oraz sekcjami **To buy** i **General list**. Aktualizacja zachowuje istniejące listy, nazwy i preferencje.
 
-## 1.2.6 · Master Main – Stable
+## 1.2.6 · Main – Stable
 
 - Standardowe usunięcie integracji w Home Assistant usuwa listy, kopie i pozostałości serwerowe MyLists. Natywne potwierdzenie Marketplace usuwa pakiet.
 - Czysta reinstalacja pomija migawkę i kolejkę offline poprzedniej instalacji.
@@ -21,9 +18,9 @@
 - Purge obejmuje MyLists TEST, usuwa wpisy przez API HA i nie zatrzymuje Core.
 - Osobna strona pomaga wyczyścić wyłącznie dane MyLists i MyLists TEST w bieżącej przeglądarce.
 
-## 1.2.5 · Master Main – Stable
+## 1.2.5 · Main – Stable
 
-- Adopt the project and integration name **MyLists**. The repository target is `ykrisw/MyLists` and the version tag is `v1.2.5`.
+- Adopt the project and integration name **MyLists**.
 - Browse cached lists and check or uncheck items offline in the open Home Assistant panel. Pending changes are kept in the browser and synchronized in order when HA is reachable.
 - Store each synchronization receipt alongside the list data to make retries safe. Changes for deleted items or tabs are reported and skipped.
 - Upgrade 1.2.4 in place using the same configuration entry, data file, panel URL and preference keys.

@@ -1,25 +1,25 @@
-# MyLists 1.2.8 Preview 2
+# MyLists 1.2.8 · Main – Stable
 
 MyLists is a local, shared shopping-list integration for Home Assistant.
 
-[Preview release](https://github.com/ykrisw/MyLists/releases/tag/v1.2.8-preview.2) · [MIT License](LICENSE) · [Support](https://github.com/ykrisw/MyLists/issues)
+[Official release](https://github.com/ykrisw/MyLists/releases/tag/v1.2.8) · [MIT License](LICENSE) · [Support](https://github.com/ykrisw/MyLists/issues)
 
 ## Marketplace installation and updates
 
 Requires Home Assistant 2026.11.0 or newer.
 
 1. In **Marketplace → Custom repositories**, add `https://github.com/ykrisw/MyLists` as an **Integration**.
-2. On the **MyLists** card, enable beta versions and select **v1.2.8-preview.2**. Use **Redownload** to change the installed package version.
+2. On the **MyLists** card, download or update to version **1.2.8**. Use **Redownload** to change the installed package version.
 3. Restart Home Assistant from **Settings → System**. For a first installation, add **MyLists** under **Settings → Devices & services**. For updates, keep the existing configuration entry and reload the panel.
 
 Home Assistant manages the configuration entry. Marketplace downloads and removes package files. Updating without removing the configuration entry preserves lists.
 
 ## Terminal installer
 
-Download [install.sh from Preview 2](https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.8-preview.2/install.sh). If the integration source is not next to the script, it downloads the archive of the same version.
+Download [install.sh from release 1.2.8](https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.8/install.sh). If the integration source is not next to the script, it downloads the archive of the same version.
 
 ```sh
-curl -fL https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.8-preview.2/install.sh -o install.sh
+curl -fL https://raw.githubusercontent.com/ykrisw/MyLists/v1.2.8/install.sh -o install.sh
 sh ./install.sh install
 ```
 

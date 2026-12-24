@@ -16,7 +16,7 @@ from .maintenance import async_remove_data
 
 DOMAIN = "mylists"
 ASSETS = f"/{DOMAIN}_assets"
-MODULE = f"{ASSETS}/panel.js?v=1.2.8-preview.2"
+MODULE = f"{ASSETS}/panel.js?v=1.2.8"
 STORAGE_KEY = f"{DOMAIN}.data"
 
 def new_tab(name, pl=True):
