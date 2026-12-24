@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.8 Preview 1
+
+- Reorder items and tabs in edit mode by touching and holding for 650 ms or dragging with the right mouse button. Reordering works offline and synchronizes on reconnection.
+
 ## 1.2.7 · Master Main – Stable
 
 - Czysta instalacja domyślnie używa języka angielskiego, z zakładką **Shopping** oraz sekcjami **To buy** i **General list**. Aktualizacja zachowuje istniejące listy, nazwy i preferencje.

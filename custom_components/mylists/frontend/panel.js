@@ -1,5 +1,6 @@
-/* MyLists 1.2.7 */
-import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.7";
+/* MyLists 1.2.8 Preview 1 */
+import {ShoppingCache, shoppingView} from "./offline.js?v=1.2.8-preview.1";
+import {ListDrag} from "./drag.js?v=1.2.8-preview.1";
 
 class MyListsTestPanel extends HTMLElement {
   constructor() {
@@ -7,6 +8,12 @@ class MyListsTestPanel extends HTMLElement {
     this.edit=false; this.active=null; this.data=null; this.busy=false; this.prefs={size:'large',language:null};
     this.online = false;
     this.writes = 0;
+    this.drag = new ListDrag((row, target, after) => {
+      if (!this.edit || this.busy || this.pendingDelete ||
+          row.dataset.instance !== this.data?.instance) return;
+      const {tab, item, buy} = row.dataset;
+      this.toggle({tab, target, after, ...(item && {item, buy: buy === "true"})});
+    });
     this.retry = () => this.refresh();
     this.sleep = () => this.setOnline(false);
     this.wake = () => {
@@ -61,6 +68,7 @@ class MyListsTestPanel extends HTMLElement {
     window.removeEventListener("focus", this.retry);
     document.removeEventListener("visibilitychange", this.wake);
     clearInterval(this.timer);
+    this.drag.cancel();
     this.pendingDelete?.remove();
     this.pendingDelete = null;
     this.session = null;
@@ -81,7 +89,6 @@ class MyListsTestPanel extends HTMLElement {
     const changed = this.online !== online;
     this.online = online;
     if (!online) {
-      this.edit = false;
       this.pendingDelete?.remove();
       this.pendingDelete = null;
     }
@@ -161,7 +168,8 @@ class MyListsTestPanel extends HTMLElement {
       while (this.session === session && !this.busy &&
           state?.snapshot?.instance === snapshot.instance && state.pending.length) {
         const operation = state.pending[0];
-        const result = await this.request(session, {type: "mylists/set_selected", ...operation});
+        const type = operation.target ? "mylists/reorder" : "mylists/set_selected";
+        const result = await this.request(session, {type, ...operation});
         if (!["applied", "missing"].includes(result?.outcome) || !result?.data?.instance) {
           throw {code: "invalid_result"};
         }
@@ -191,9 +199,11 @@ class MyListsTestPanel extends HTMLElement {
     this.writes += 1;
     try {
       // Render the move once IndexedDB has committed the operation, before contacting HA.
-      const state = await this.useCache(session, session.cache.enqueue(args, this.data.instance));
-      if (this.session === session && this.toggleError !== !state) {
-        this.toggleError = !state;
+      const instance = this.data.instance;
+      const state = await this.useCache(session, session.cache.enqueue(args, instance));
+      const failed = !state || state.snapshot?.instance !== instance;
+      if (this.session === session && this.toggleError !== failed) {
+        this.toggleError = failed;
         this.render();
       }
     } finally {
@@ -320,11 +330,22 @@ class MyListsTestPanel extends HTMLElement {
     overlay.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}if(e.key==="Tab"){e.preventDefault();(root.activeElement===cancel?accept:cancel).focus();}};
     this.pendingDelete=overlay;root.append(overlay);cancel.focus();
   }
-  controls(parent,op,args,label,moveOp){
-    parent.append(this.button("✎",()=>this.rename(op,args,label),"icon",this.t("Zmień nazwę","Rename")));
-    if(moveOp)for(const dir of [-1,1])parent.append(this.button(dir<0?"↑":"↓",()=>this.act(moveOp,{...args,direction:dir}),"icon",this.t("Przesuń","Move")));
+  controls(parent,op,args,label){
+    const rename = this.button("✎",()=>this.rename(op,args,label),"icon",this.t("Zmień nazwę","Rename"));
+    rename.dataset.online = "";
+    parent.append(rename);
+  }
+  bindDrag(row, group, tab, item, buy) {
+    row.dataset.instance = this.data.instance;
+    row.dataset.tab = tab.id;
+    if (item) {
+      row.dataset.item = item.id;
+      row.dataset.buy = String(buy);
+    }
+    this.drag.bind(row, group, item?.id ?? tab.id, !item);
   }
   render(){
+    this.drag.cancel();
     const root=this.shadowRoot;
     const focused=root.activeElement;
     const drafts={};
@@ -345,6 +366,13 @@ class MyListsTestPanel extends HTMLElement {
     .tabwrap{display:flex;align-items:center;gap:4px;flex:none}
     section{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:14px;padding:12px 16px;margin:12px 0}
     .heading,.item,.add{display:flex;align-items:center;gap:8px}
+    [data-reorder-id]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+    .reordering{user-select:none;-webkit-user-select:none}
+    .reordering > [data-reorder-id]{transition:transform 150ms ease}
+    .reordering > .dragged{position:relative;z-index:2;cursor:grabbing;transition:none;
+      outline:2px solid var(--primary-color);border-radius:9px;background:var(--card-background-color);
+      box-shadow:0 3px 12px #0003}
+    @media(prefers-reduced-motion:reduce){.reordering > [data-reorder-id]{transition:none}}
     h2{font-size:20px;font-weight:600;flex:1;margin:8px 0 12px;overflow-wrap:anywhere}
     .buy h2{color:var(--primary-color)}
     .item{min-height:92.8px;border-top:1px solid var(--divider-color);padding:9.6px 0}
@@ -409,10 +437,13 @@ class MyListsTestPanel extends HTMLElement {
         actions.append(sizes);
       }
       const finish=this.node("div",undefined,"action-group");
-      if(this.edit&&this._hass.user?.is_admin)finish.append(this.button("✎",()=>this.rename("title",{},this.data.title),"icon",this.t("Nazwa panelu","Panel name")));
+      if(this.edit&&this._hass.user?.is_admin){
+        const rename = this.button("✎",()=>this.rename("title",{},this.data.title),"icon",this.t("Nazwa panelu","Panel name"));
+        rename.dataset.online = "";
+        finish.append(rename);
+      }
       const edit = this.button(this.edit?this.t("Gotowe","Done"):this.t("Edytuj","Edit"),
-        ()=>{if(this.edit||this.canEdit){this.edit=!this.edit;this.render();}},this.edit?"active":"");
-      edit.dataset.online = "";
+        ()=>{this.edit=!this.edit;this.render();},this.edit?"active":"");
       finish.append(edit);
       actions.append(finish);bar.append(actions);
     }
@@ -459,8 +490,11 @@ class MyListsTestPanel extends HTMLElement {
       const wrap=this.node("div",undefined,"tabwrap");
       wrap.append(this.button(tab.name,()=>{this.active=tab.id;this.render();},tab.id===this.active?"active":""));
       if(this.edit){
-        this.controls(wrap,"rename_tab",{tab:tab.id},tab.name,"move_tab");
-        wrap.append(this.button("×",()=>this.remove("delete_tab",{tab:tab.id},tab.name),"icon danger",this.t("Usuń zakładkę","Delete tab")));
+        this.controls(wrap,"rename_tab",{tab:tab.id},tab.name);
+        const remove = this.button("×",()=>this.remove("delete_tab",{tab:tab.id},tab.name),"icon danger",this.t("Usuń zakładkę","Delete tab"));
+        remove.dataset.online = "";
+        wrap.append(remove);
+        this.bindDrag(wrap, nav, tab);
       }
       nav.append(wrap);
     }
@@ -486,8 +520,11 @@ class MyListsTestPanel extends HTMLElement {
         cb.onchange=()=>{const desired=cb.checked;cb.checked=buy;this.toggle({tab:tab.id,item:item.id,selected:desired});};
         lab.append(cb,this.node("span",item.name));row.append(lab);
         if(this.edit){
-          this.controls(row,"rename",{tab:tab.id,item:item.id},item.name,"move");
-          row.append(this.button("×",()=>this.remove("delete",{tab:tab.id,item:item.id},item.name),"icon danger",this.t("Usuń produkt","Delete item")));
+          this.controls(row,"rename",{tab:tab.id,item:item.id},item.name);
+          const remove = this.button("×",()=>this.remove("delete",{tab:tab.id,item:item.id},item.name),"icon danger",this.t("Usuń produkt","Delete item"));
+          remove.dataset.online = "";
+          row.append(remove);
+          this.bindDrag(row, section, tab, item, buy);
         }
         section.append(row);
       }

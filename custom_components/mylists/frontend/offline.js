@@ -109,10 +109,42 @@ export function shoppingView({snapshot, pending}) {
   for (const operation of pending) {
     if (operation.instance !== snapshot.instance) continue;
     const tab = tabs.find(tab => tab.id === operation.tab);
-    if (!tab?.items.some(item => item.id === operation.item)) continue;
+    if (!tab) continue;
+    if (operation.target) {
+      applyReorder(tabs, tab, operation);
+      continue;
+    }
+    if (!tab.items.some(item => item.id === operation.item)) continue;
     const index = tab.queue.indexOf(operation.item);
     if (operation.selected && index === -1) tab.queue.push(operation.item);
     if (!operation.selected && index !== -1) tab.queue.splice(index, 1);
   }
   return {...snapshot, tabs};
+}
+
+
+function moveRelative(values, source, target, after) {
+  const index = values.indexOf(source);
+  if (source === target || index === -1 || !values.includes(target)) return;
+  values.splice(index, 1);
+  values.splice(values.indexOf(target) + Number(after), 0, source);
+}
+
+function applyReorder(tabs, tab, {item, target, after, buy}) {
+  if (!item) {
+    moveRelative(tabs, tab, tabs.find(candidate => candidate.id === target), after);
+    return;
+  }
+  const anchor = tab.items.find(product => product.id === target);
+  const source = tab.items.find(product => product.id === item);
+  if (!source || !anchor) return;
+  if (buy) {
+    moveRelative(tab.queue, item, target, after);
+    return;
+  }
+  const queued = new Set(tab.queue);
+  const visible = tab.items.filter(product => !queued.has(product.id));
+  moveRelative(visible, source, anchor, after);
+  let index = 0;
+  tab.items = tab.items.map(product => queued.has(product.id) ? product : visible[index++]);
 }

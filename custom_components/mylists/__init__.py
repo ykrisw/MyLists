@@ -16,7 +16,7 @@ from .maintenance import async_remove_data
 
 DOMAIN = "mylists"
 ASSETS = f"/{DOMAIN}_assets"
-MODULE = f"{ASSETS}/panel.js?v=1.2.7"
+MODULE = f"{ASSETS}/panel.js?v=1.2.8-preview.1"
 STORAGE_KEY = f"{DOMAIN}.data"
 
 def new_tab(name, pl=True):
@@ -39,6 +39,7 @@ async def async_setup(hass, config):
     websocket_api.async_register_command(hass, get_data)
     websocket_api.async_register_command(hass, mutate)
     websocket_api.async_register_command(hass, set_selected)
+    websocket_api.async_register_command(hass, reorder)
     return True
 
 async def async_setup_entry(hass, entry):
@@ -159,6 +160,49 @@ def move(items, item, value):
     if 0 <= target < len(items):
         items[index], items[target] = items[target], items[index]
 
+def reorder_list(values, item, target, after):
+    """Move an existing value relative to another existing value."""
+    if item == target or item not in values or target not in values:
+        return False
+    values.remove(item)
+    values.insert(values.index(target) + int(after), item)
+    return True
+
+
+def apply_reorder(data, msg):
+    """Reorder only the requested tab or the items in the requested section."""
+    tab_id = msg["tab"]
+    target = msg["target"]
+    after = msg["after"]
+    if "item" not in msg:
+        order = [tab["id"] for tab in data["tabs"]]
+        if not reorder_list(order, tab_id, target, after):
+            return False
+        tabs = {tab["id"]: tab for tab in data["tabs"]}
+        data["tabs"] = [tabs[tab_id] for tab_id in order]
+        return True
+
+    tab = next((tab for tab in data["tabs"] if tab["id"] == tab_id), None)
+    if tab is None:
+        return False
+    item = msg["item"]
+    by_id = {product["id"]: product for product in tab["items"]}
+    if item not in by_id or target not in by_id:
+        return False
+    if msg["buy"]:
+        return reorder_list(tab["queue"], item, target, after)
+    queued = set(tab["queue"])
+    visible = [product_id for product_id in by_id if product_id not in queued]
+    if not reorder_list(visible, item, target, after):
+        return False
+    order = iter(visible)
+    tab["items"] = [
+        product if product["id"] in queued else by_id[next(order)]
+        for product in tab["items"]
+    ]
+    return True
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/mutate",
     vol.Required("op"): str,
@@ -210,6 +254,25 @@ async def save_data(hass, path, data, receipts):
 })
 @websocket_api.async_response
 async def set_selected(hass, connection, msg):
+    await sync_operation(hass, connection, msg)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/reorder",
+    vol.Required("operation"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("instance"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("tab"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("target"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Required("after"): bool,
+    vol.Inclusive("item", "section"): vol.Match(r"^[0-9a-f]{32}$"),
+    vol.Inclusive("buy", "section"): bool,
+})
+@websocket_api.async_response
+async def reorder(hass, connection, msg):
+    await sync_operation(hass, connection, msg)
+
+
+async def sync_operation(hass, connection, msg):
     state = hass.data.get(DOMAIN)
     if not state:
         connection.send_error(msg["id"], "not_loaded", "MyLists is not loaded")
@@ -227,13 +290,18 @@ async def set_selected(hass, connection, msg):
         operation = f'{connection.user.id}:{msg["operation"]}'
         outcome = state["receipts"].get(operation)
         if outcome is None:
-            tab = next((tab for tab in data["tabs"] if tab["id"] == msg["tab"]), None)
-            exists = tab is not None and any(item["id"] == msg["item"] for item in tab["items"])
-            outcome = "applied" if exists else "missing"
-            if exists:
-                data = deepcopy(data)
-                apply(data, "toggle", msg)
-                data["revision"] += 1
+            updated = deepcopy(data)
+            if msg["type"] == f"{DOMAIN}/reorder":
+                applied = apply_reorder(updated, msg)
+            else:
+                tab = next((tab for tab in updated["tabs"] if tab["id"] == msg["tab"]), None)
+                applied = tab is not None and any(item["id"] == msg["item"] for item in tab["items"])
+                if applied:
+                    apply(updated, "toggle", msg)
+            outcome = "applied" if applied else "missing"
+            if applied:
+                updated["revision"] += 1
+                data = updated
             receipts = {**state["receipts"], operation: outcome}
             await save_data(hass, state["path"], data, receipts)
             state.update(data=data, receipts=receipts)

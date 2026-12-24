@@ -1,5 +1,5 @@
 #!/bin/sh
-# MyLists 1.2.7 manual installer.
+# MyLists 1.2.8 Preview 1 manual installer.
 set -eu
 umask 077
 
@@ -292,22 +292,22 @@ else
   if [ ! -d "$src" ]; then
     for cmd in curl unzip; do command -v "$cmd" >/dev/null || fail "Missing command: $cmd"; done
     curl --fail --location --silent --show-error --output "$work/source.zip" \
-      https://github.com/ykrisw/MyLists/archive/refs/tags/v1.2.7.zip
+      https://github.com/ykrisw/MyLists/archive/refs/tags/v1.2.8-preview.1.zip
     unzip -q "$work/source.zip" -d "$work"
-    src="$work/MyLists-1.2.7/custom_components/mylists"
+    src="$work/MyLists-1.2.8-preview.1/custom_components/mylists"
   fi
   has_domain "$src" mylists || fail "Unexpected source component: $src"
-  grep -Eq '"version"[[:space:]]*:[[:space:]]*"1\.2\.7"' "$src/manifest.json" ||
+  grep -Eq '"version"[[:space:]]*:[[:space:]]*"1\.2\.8-preview\.1"' "$src/manifest.json" ||
     fail "Unexpected source version"
-  for file in __init__.py config_flow.py maintenance.py strings.json translations/en.json translations/pl.json frontend/panel.js frontend/offline.js frontend/clear-browser.html frontend/clear-browser.js; do
+  for file in __init__.py config_flow.py maintenance.py strings.json translations/en.json translations/pl.json frontend/panel.js frontend/drag.js frontend/offline.js frontend/clear-browser.html frontend/clear-browser.js; do
     [ -s "$src/$file" ] && [ ! -L "$src/$file" ] || fail "Invalid package file: $file"
   done
-  if [ -d "$target" ] && ! grep -Eq '"version"[[:space:]]*:[[:space:]]*"1\.2\.7"' "$target/manifest.json"; then
-    operation="Update to MyLists 1.2.7"
+  if [ -d "$target" ] && ! grep -Eq '"version"[[:space:]]*:[[:space:]]*"1\.2\.8-preview\.1"' "$target/manifest.json"; then
+    operation="Update to MyLists 1.2.8 Preview 1"
   elif [ -d "$target" ] || [ -f "$data" ]; then
-    operation="Reinstall MyLists 1.2.7"
+    operation="Reinstall MyLists 1.2.8 Preview 1"
   else
-    operation="Fresh installation of MyLists 1.2.7"
+    operation="Fresh installation of MyLists 1.2.8 Preview 1"
   fi
 fi
 
